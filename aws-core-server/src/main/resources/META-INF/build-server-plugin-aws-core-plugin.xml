@@ -21,6 +21,8 @@
     <bean class="jetbrains.buildServer.clouds.amazon.connector.common.impl.AwsConnectionsHolderImpl"/>
     <bean class="jetbrains.buildServer.clouds.amazon.connector.common.impl.AwsCredentialsRefresheringManager"/>
     <bean class="jetbrains.buildServer.clouds.amazon.connector.featureDevelopment.credsToAgent.AwsConnectionParametersProvider"/>
+    <bean class="jetbrains.buildServer.clouds.amazon.connector.featureDevelopment.credsToAgent.BuildAwsCredentialsProvider"/>
+    <bean class="jetbrains.buildServer.clouds.amazon.connector.featureDevelopment.credsToAgent.AwsBuildCredentialsRefreshController"/>
     <bean class="jetbrains.buildServer.clouds.amazon.connector.impl.AwsCredentialsHolderCache"/>
 
 <!--    ^-->

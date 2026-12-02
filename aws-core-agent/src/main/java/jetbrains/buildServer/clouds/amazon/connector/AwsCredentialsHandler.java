@@ -26,19 +26,22 @@ public class AwsCredentialsHandler extends AgentLifeCycleAdapter {
   public static final String AWS_CREDENTIALS_FILE_NAME = "aws.credentials";
   public static final String EMPTY_STRING = "";
 
+  @NotNull
+  private final AwsCredentialsRefreshClient myRefreshClient;
+
   private String myAwsProfileNames;
   private byte[] myCredentialsData;
+  private boolean myRefreshBeforeEachStep;
+  private int myStartedSteps;
 
-  public AwsCredentialsHandler(@NotNull EventDispatcher<AgentLifeCycleListener> agentDispatcher) {
+  public AwsCredentialsHandler(@NotNull EventDispatcher<AgentLifeCycleListener> agentDispatcher,
+                               @NotNull AwsCredentialsRefreshClient refreshClient) {
+    myRefreshClient = refreshClient;
     agentDispatcher.addListener(this);
   }
 
   @Override
   public void buildStarted(@NotNull AgentRunningBuild runningBuild) {
-    // TODO: TW-98735 when the per-step refresh build parameter is enabled, keep what a refresh request needs
-    //  (the connection and profile of each AWS Credentials feature), not only the encoded file content.
-    //  The parameter is cleared below, so the credentials received here are the only ones this build gets.
-    //  maskCredentialsSecrets runs only here: refreshed credentials need their secrets masked as well.
     String encodedCredentials = runningBuild.getSharedConfigParameters()
                                             .get(AwsConnBuildFeatureParams.AWS_INTERNAL_ENCODED_CREDENTIALS_CONTENT);
 
@@ -47,6 +50,10 @@ public class AwsCredentialsHandler extends AgentLifeCycleAdapter {
 
     myAwsProfileNames = runningBuild.getSharedConfigParameters()
                                     .get(AwsConnBuildFeatureParams.AWS_PROFILE_NAME_PARAM);
+
+    myRefreshBeforeEachStep = "true".equalsIgnoreCase(runningBuild.getSharedConfigParameters()
+                                                                  .get(AwsCredentialsRefreshParams.REFRESH_BEFORE_EACH_STEP_PARAM));
+    myStartedSteps = 0;
 
     if (Strings.isBlank(encodedCredentials)) {
       return;
@@ -57,7 +64,7 @@ public class AwsCredentialsHandler extends AgentLifeCycleAdapter {
 
     try {
       myCredentialsData = Base64.getDecoder().decode(encodedCredentials);
-      maskCredentialsSecrets(runningBuild);
+      maskCredentialsSecrets(runningBuild, myCredentialsData);
     } catch (Exception e) {
       String msg = "Parsing of AWS credentials failed. Error: " + e.getMessage();
       LOG.warn(msg, e);
@@ -67,9 +74,9 @@ public class AwsCredentialsHandler extends AgentLifeCycleAdapter {
     }
   }
 
-  private void maskCredentialsSecrets(@NotNull AgentRunningBuild runningBuild) {
+  private void maskCredentialsSecrets(@NotNull AgentRunningBuild runningBuild, @NotNull byte[] credentialsData) {
     try {
-      final String textStream = StreamUtil.readText(new ByteArrayInputStream(myCredentialsData));
+      final String textStream = StreamUtil.readText(new ByteArrayInputStream(credentialsData));
       final List<String> textByLines = Arrays.asList(textStream.split("\\r?\\n"));
       // Ignoring the profile name line prefix
       for (String line : textByLines) {
@@ -85,16 +92,14 @@ public class AwsCredentialsHandler extends AgentLifeCycleAdapter {
 
   @Override
   public void beforeRunnerStart(@NotNull BuildRunnerContext runner) {
-    // TODO: TW-98735 this runs before every step but writes the bytes received in buildStarted, so a build longer
-    //  than the session (1h for a chained IAM Role) fails. When the per-step refresh build parameter is enabled,
-    //  request fresh credentials from the server here before every step, add their secret key and session token
-    //  to the password replacer, and keep the existing credentials with a build log warning if the request fails.
-    //  Without the parameter, keep the current behavior so shorter builds make no extra STS calls.
-    //  A single step longer than the session still fails: that needs a mid-step refresh or a session that is
-    //  not chained.
     if (myCredentialsData == null) {
       return;
     }
+
+    if (myRefreshBeforeEachStep && myStartedSteps > 0) {
+      refreshCredentials(runner.getBuild());
+    }
+    myStartedSteps++;
 
     runner.getBuild().getBuildLogger().logMessage(DefaultMessagesInfo.createTextMessage("Creating a file with AWS Credentials..."));
     try {
@@ -121,10 +126,30 @@ public class AwsCredentialsHandler extends AgentLifeCycleAdapter {
     }
   }
 
+  /**
+   * TW-98735 Replaces the credentials with a new session from the server, so a build longer than one session keeps
+   * working. A single step longer than the session still fails: the file changes only between steps.
+   * On failure, the step runs with the previous credentials.
+   */
+  private void refreshCredentials(@NotNull AgentRunningBuild build) {
+    try {
+      byte[] credentialsData = Base64.getDecoder().decode(myRefreshClient.requestEncodedCredentials(build));
+      maskCredentialsSecrets(build, credentialsData);
+      myCredentialsData = credentialsData;
+      build.getBuildLogger().logMessage(DefaultMessagesInfo.createTextMessage("Refreshed the AWS Credentials"));
+    } catch (Exception e) {
+      String msg = "Failed to refresh the AWS Credentials, the step uses the previous ones. Reason: " + e.getMessage();
+      LOG.warn(msg, e);
+      build.getBuildLogger().warning(msg);
+    }
+  }
+
   @Override
   public void buildFinished(@NotNull AgentRunningBuild build, @NotNull BuildFinishedStatus buildStatus) {
     myCredentialsData = null;
     myAwsProfileNames = null;
+    myRefreshBeforeEachStep = false;
+    myStartedSteps = 0;
   }
 
   private File createFileInTempDirectory(@NotNull AgentBuildSettings build) throws IOException {

@@ -20,8 +20,12 @@ import static jetbrains.buildServer.clouds.amazon.connector.utils.parameters.Aws
 
 public class DefaultProviderCredentialsBuilder extends BaseAwsCredentialsBuilder {
 
+  private final DefaultCredentialsProviderCache myCredentialsProvider;
+
   public DefaultProviderCredentialsBuilder(@NotNull final AwsConnectorFactory awsConnectorFactory,
-                                           @NotNull final AwsConnectionCredentialsFactory awsCredentialsFactory) {
+                                           @NotNull final AwsConnectionCredentialsFactory awsCredentialsFactory,
+                                           @NotNull final DefaultCredentialsProviderCache credentialsProvider) {
+    myCredentialsProvider = credentialsProvider;
     awsConnectorFactory.registerAwsCredentialsBuilder(this);
     awsCredentialsFactory.registerAwsCredentialsBuilder(this);
   }
@@ -32,7 +36,7 @@ public class DefaultProviderCredentialsBuilder extends BaseAwsCredentialsBuilder
     if (! TeamCityProperties.getBoolean(DEFAULT_CREDS_PROVIDER_FEATURE_PROPERTY_NAME)) {
       throw new AwsConnectorException(DISABLED_AWS_CONNECTION_TYPE_ERROR_MSG);
     }
-    return new DefaultProviderCredentialsHolder(featureDescriptor);
+    return new DefaultProviderCredentialsHolder(featureDescriptor, myCredentialsProvider);
   }
 
   @Override

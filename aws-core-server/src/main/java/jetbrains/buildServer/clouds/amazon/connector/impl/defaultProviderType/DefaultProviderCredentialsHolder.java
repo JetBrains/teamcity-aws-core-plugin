@@ -10,21 +10,24 @@ import jetbrains.buildServer.serverSide.SProjectFeatureDescriptor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import software.amazon.awssdk.auth.credentials.AwsCredentials;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
-import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 
 public class DefaultProviderCredentialsHolder implements AwsCredentialsHolder {
 
   private final SProjectFeatureDescriptor connectionFeatureDescriptor;
+  private final AwsCredentialsProvider myCredentialsProvider;
 
-  public DefaultProviderCredentialsHolder(@NotNull final SProjectFeatureDescriptor featureDescriptor) {
+  public DefaultProviderCredentialsHolder(@NotNull final SProjectFeatureDescriptor featureDescriptor,
+                                          @NotNull final AwsCredentialsProvider credentialsProvider) {
     connectionFeatureDescriptor = featureDescriptor;
+    myCredentialsProvider = credentialsProvider;
   }
 
   @NotNull
   @Override
   public AwsCredentialsData getAwsCredentials() throws AwsConnectorException {
-    AwsCredentials credentials = constructNewDefaultProviderCredentials();
+    AwsCredentials credentials = resolveCredentials();
     return new AwsCredentialsData() {
       @NotNull
       @Override
@@ -61,9 +64,9 @@ public class DefaultProviderCredentialsHolder implements AwsCredentialsHolder {
     return null;
   }
 
-  private AwsCredentials constructNewDefaultProviderCredentials() throws AwsConnectorException {
-    try (DefaultCredentialsProvider dcp = DefaultCredentialsProvider.builder().build()) {
-      return dcp.resolveCredentials();
+  private AwsCredentials resolveCredentials() throws AwsConnectorException {
+    try {
+      return myCredentialsProvider.resolveCredentials();
     } catch (Exception e) {
       String errorMsg = String.format(
         "Failed to use the DefaultAWSCredentialsProviderChain, Connection ID: %s, project ID: %s, reason %s",

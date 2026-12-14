@@ -196,7 +196,11 @@
   // duplication of awsTestConnectionButton can happen for some reason, when the page rendered twice.
   // check if the button is already moved
   if ($j('#OAuthConnectionDialog .popupSaveButtonsBlock .testConnectionButton').length == 0) {
-    $j('#awsTestConnectionButton').insertAfter('#OAuthConnectionDialog .popupSaveButtonsBlock .cancel');
+    if ($j('#OAuthConnectionDialog .popupSaveButtonsBlock > .dialogActions').length) {
+      $j('#awsTestConnectionButton').prependTo('#OAuthConnectionDialog .popupSaveButtonsBlock');
+    } else {
+      $j('#awsTestConnectionButton').insertAfter('#OAuthConnectionDialog .popupSaveButtonsBlock .cancel');
+    }
   } else if ($j('.testConnectionButton').length > 1) {
     // remove the duplicate button from the top of the dialog
     $j('.testConnectionButton').first().remove();

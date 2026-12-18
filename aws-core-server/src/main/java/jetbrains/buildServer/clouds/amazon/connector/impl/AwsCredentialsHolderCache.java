@@ -47,6 +47,9 @@ public class AwsCredentialsHolderCache {
   }
 
 
+  // The AWS Credentials build feature requests credentials with DISABLE_CACHE_PROPERTY (TW-100758), at build start
+  // and on a per-step refresh (TW-98735), so each request gets a new session instead of a cached one.
+  // The cache key (project, connection) ignores the requested session duration.
   @NotNull
   public AwsCredentialsData getAwsCredentials(@NotNull SProjectFeatureDescriptor awsConnectionFeature, @NotNull RequestSessionFunction credentialsSupplier)
     throws ConnectionCredentialsException {

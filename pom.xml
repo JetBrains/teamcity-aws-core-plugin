@@ -12,11 +12,11 @@
         <revision>${PluginVersion}</revision>
         <PluginVersion>${teamcity.version}</PluginVersion>
         <teamcity.version>${MAJOR_VERSION}-SNAPSHOT</teamcity.version>
-        <MAJOR_VERSION>2025.11</MAJOR_VERSION>
+        <MAJOR_VERSION>2026.1</MAJOR_VERSION>
         <local.repo.path>${TC_LOCAL_REPO}</local.repo.path>
         <TC_LOCAL_REPO>local-repo</TC_LOCAL_REPO>
-        <maven.compiler.source>8</maven.compiler.source>
-        <maven.compiler.target>8</maven.compiler.target>
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
         <maven.compiler.parameters>true</maven.compiler.parameters>
         <jackson.version>2.19.0</jackson.version>
     </properties>
@@ -163,7 +163,7 @@
                 <jdk>[9,)</jdk>
             </activation>
             <properties>
-                <maven.compiler.release>8</maven.compiler.release>
+                <maven.compiler.release>21</maven.compiler.release>
             </properties>
         </profile>
         <profile>
